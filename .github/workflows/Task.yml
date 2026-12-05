@@ -7,6 +7,7 @@ on:
   push:
     branches: 
       - master
+  workflow_dispatch:
   schedule:
     - cron: '12 */3 * * *'
   watch:
@@ -15,14 +16,14 @@ on:
 jobs:
    Task:
     runs-on: ubuntu-latest
-    if: github.event.repository.owner.id == github.event.sender.id  # 自己点的 start
+    if: github.event_name != 'watch' || github.event.repository.owner.id == github.event.sender.id  # 自己点的 start
     steps:
     - name: Checkout
       uses: actions/checkout@master
     - name: Set up Python #安装python
-      uses: actions/setup-python@v1
+      uses: actions/setup-python@v6
       with:
-        python-version: 3.15.2
+        python-version: '3.11'
     - name: Install requests #安装requests
       run: |
         pip install requests
@@ -41,6 +42,7 @@ jobs:
         echo `date +"%Y-%m-%d %H:%M:%S"` begin > time.log
         python 2.py
     - name: Delete secrets config #删除机密
+      if: ${{ always() }}
       run: | 
         rm -f 2.py
         rm -f configid.txt

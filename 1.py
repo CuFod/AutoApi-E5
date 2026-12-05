@@ -24,8 +24,14 @@ def gettoken(refresh_token):
           'client_secret':secret,
           'redirect_uri':'http://localhost:53682/'
          }
-    html = req.post('https://login.microsoftonline.com/common/oauth2/v2.0/token',data=data,headers=headers)
-    jsontxt = json.loads(html.text)
+    html = req.post('https://login.microsoftonline.com/common/oauth2/v2.0/token',data=data,headers=headers,timeout=30)
+    try:
+        jsontxt = html.json()
+    except ValueError:
+        raise RuntimeError(f"OAuth token endpoint returned non-JSON (HTTP {html.status_code})") from None
+    if not isinstance(jsontxt, dict) or not jsontxt.get('refresh_token') or not jsontxt.get('access_token'):
+        code = jsontxt.get('error', 'missing_token_fields') if isinstance(jsontxt, dict) else 'unexpected_response'
+        raise RuntimeError(f"OAuth token refresh failed (HTTP {html.status_code}, error={code}); check credentials and reauthorize if necessary")
     refresh_token = jsontxt['refresh_token']
     access_token = jsontxt['access_token']
     with open(path, 'w+') as f:
@@ -33,7 +39,7 @@ def gettoken(refresh_token):
     return access_token
 def main():
     fo = open(path, "r+")
-    refresh_token = fo.read()
+    refresh_token = fo.read().strip()
     fo.close()
     global num1
     localtime = time.asctime( time.localtime(time.time()) )
